@@ -119,12 +119,41 @@ h2 + * { margin-top: 2.4rem; }
 }
 @media (max-width: 820px) {
   .col { margin-inline: auto; }
-  .pool { background: linear-gradient(rgba(3, 12, 22, 0.8), rgba(3, 12, 22, 0.8)); }
   .veil { display: none; }
   .pair, .duo { grid-template-columns: 1fr; }
   .pair > div + div { padding: 1.2rem 0 0; margin-top: 1.2rem; border-left: 0; border-top: 1px solid var(--aqua); box-shadow: none; }
   .trio { grid-template-columns: 1fr; }
   section { margin-top: 15vh; }
+
+  /* Narrow windows: the painting is too wide to show whole, so it travels instead. It is drawn a little
+     larger than the window and slides sideways as you read, from the dark grotto on the left of the
+     painting (--c near 0.24) to the cave mouth on the right (--c near 0.69); --c is set by the script. */
+  .cave {
+    --ch: 112vh;
+    --cw: max(100vw, calc(var(--ch) * 1.7921));
+    right: auto; bottom: auto; width: var(--cw); height: var(--ch);
+    background-position: center top;
+    transform: translate3d(clamp(calc(100vw - var(--cw)), calc(50vw - var(--c, 0.24) * var(--cw)), 0px), 0, 0);
+    will-change: transform;
+  }
+  /* The menu reads over deep water for the whole way down. Once the last line has passed, the water
+     drains from beneath it: --edge is where the last line ends on screen (set by the script), and
+     below it the scrim thins to the same light veil the wide page ends on, so the open mouth shows. */
+  .pool { background: linear-gradient(to bottom,
+    rgba(3, 12, 22, 0.74) 0, rgba(3, 12, 22, 0.74) calc(var(--edge, 200vh) + 1.5rem),
+    rgba(3, 12, 22, 0.28) calc(var(--edge, 200vh) + 18vh)); }
+  .col { padding-bottom: 66vh; }
+
+  /* sake: on a phone the five pours wrap raggedly, so they stand in a column, numbered like the nigiri */
+  .pours { flex-direction: column; gap: 0.5rem; }
+  .pours li { display: grid; grid-template-columns: 2rem minmax(0, 1fr); align-items: baseline; }
+  .pours li::before { display: inline; font-size: 1.5rem; line-height: 1; font-variant-numeric: lining-nums tabular-nums; }
+}
+@supports (height: 100lvh) {
+  @media (max-width: 820px) { .cave { --ch: 112lvh; } }
+}
+@media (max-width: 820px) and (prefers-reduced-motion: reduce) {
+  .cave { --c: 0.66; will-change: auto; }
 }
 </style>
 </head>
@@ -259,14 +288,24 @@ h2 + * { margin-top: 2.4rem; }
 (function () {
   // the tide: how far you have read is how far the cave mouth has opened
   var root = document.documentElement, tick = false;
+  var narrow = window.matchMedia ? window.matchMedia('(max-width: 820px)') : null;
+  var last = document.querySelector('.go');
   function tide() {
     tick = false;
     var max = Math.max(1, root.scrollHeight - window.innerHeight);
-    root.style.setProperty('--p', Math.min(1, Math.max(0, window.scrollY / max)).toFixed(3));
+    var p = Math.min(1, Math.max(0, window.scrollY / max));
+    root.style.setProperty('--p', p.toFixed(3));
+    if (narrow && narrow.matches) {
+      // narrow windows only: where the painting has travelled to, and where the last line ends
+      var t = Math.min(1, p / 0.9), s = t * t * (3 - 2 * t);
+      root.style.setProperty('--c', (0.24 + 0.45 * s).toFixed(4));
+      if (last) root.style.setProperty('--edge', Math.round(last.getBoundingClientRect().bottom) + 'px');
+    }
   }
   window.addEventListener('scroll', function () { if (!tick) { tick = true; requestAnimationFrame(tide); } }, { passive: true });
   window.addEventListener('resize', tide);
   tide();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(tide);
 })();
 </script>
 </body>
